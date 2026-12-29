@@ -9,3 +9,12 @@ sources:
         config:
           meta:
             external_location: "data/raw/financials/*.jsonl"
+
+  - name: fred
+    description: Monthly economic data from the Federal Reserve Bank of St. Louis, saved by fetch_fred.py
+    tables:
+      - name: observations
+        description: One row per series per month. Values arrive as text, with a period for a missing month.
+        config:
+          meta:
+            external_location: "data/raw/fred/*.jsonl"

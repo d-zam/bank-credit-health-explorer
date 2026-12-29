@@ -1,24 +1,41 @@
 models:
   - name: fct_bank_quarter
     description: "One row per bank per quarter, covering the same banks as the FDIC's industry totals. Dollar amounts are in thousands."
+    semantic_model:
+      enabled: true
+      name: bank_quarter
+    agg_time_dimension: quarter_end_date
     columns:
       - name: bank_quarter_id
         description: "Unique key: bank_id and quarter end date."
+        entity:
+          type: primary
+          name: bank_quarter
         data_tests:
           - unique
           - not_null
       - name: bank_id
         description: "FDIC certificate number. Joins to dim_bank."
+        entity:
+          type: foreign
+          name: bank
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_bank')
                 field: bank_id
+      - name: quarter_end_date
+        description: "Last day of the quarter."
+        granularity: day
+        dimension:
+          type: time
       - name: reported_bank_name
         description: "The bank's name that quarter. Use bank_name in dim_bank for its current name."
       - name: asset_size_group
         description: "Size by total assets that quarter, so a bank can change groups over time."
+        dimension:
+          type: categorical
       - name: average_loan_amount
         description: "Average of the opening and closing loan balance. Too low in the quarter a bank absorbs another one."
         data_tests:
@@ -31,12 +48,115 @@ models:
         description: "Interest earned minus interest paid, for the quarter. Multiply by 4 for a yearly rate."
         data_tests:
           - not_null
+    metrics:
+      - name: annualized_net_charge_offs
+        label: "Net charge-offs, yearly pace"
+        description: "Quarterly net charge-offs times 4. A building block for rates."
+        type: simple
+        agg: sum
+        expr: net_charge_off_amount * 4
+      - name: annualized_credit_card_net_charge_offs
+        label: "Credit card net charge-offs, yearly pace"
+        description: "Quarterly credit card net charge-offs times 4. A building block for rates."
+        type: simple
+        agg: sum
+        expr: credit_card_net_charge_off_amount * 4
+      - name: annualized_net_interest_income
+        label: "Net interest income, yearly pace"
+        description: "Quarterly net interest income times 4. A building block for rates."
+        type: simple
+        agg: sum
+        expr: net_interest_income_amount * 4
+      - name: average_loans
+        label: "Average loans"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: average_loan_amount
+      - name: average_credit_card_loans
+        label: "Average credit card loans"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: average_credit_card_loan_amount
+      - name: average_earning_assets
+        label: "Average earning assets"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: average_earning_asset_amount
+      - name: total_loans
+        label: "Total loans"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: total_loan_amount
+      - name: total_deposits
+        label: "Total deposits"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: total_deposit_amount
+      - name: noncurrent_loans
+        label: "Noncurrent loans"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: noncurrent_loan_amount
+      - name: loan_loss_reserves
+        label: "Loan loss reserves"
+        description: "In thousands of dollars. A balance, so only add it up within one quarter."
+        type: simple
+        agg: sum
+        expr: loan_loss_reserve_amount
+      - name: net_charge_off_rate
+        label: "Net charge-off rate"
+        description: "Share of loans written off, at a yearly pace, after money recovered."
+        type: ratio
+        numerator: annualized_net_charge_offs
+        denominator: average_loans
+      - name: credit_card_net_charge_off_rate
+        label: "Credit card net charge-off rate"
+        description: "Share of credit card loans written off, at a yearly pace, after money recovered."
+        type: ratio
+        numerator: annualized_credit_card_net_charge_offs
+        denominator: average_credit_card_loans
+      - name: net_interest_margin
+        label: "Net interest margin"
+        description: "Interest earned minus interest paid, as a share of the assets that earn it, at a yearly pace."
+        type: ratio
+        numerator: annualized_net_interest_income
+        denominator: average_earning_assets
+      - name: noncurrent_loan_rate
+        label: "Noncurrent loan rate"
+        description: "Share of loans that are 90 or more days late, or no longer earning interest."
+        type: ratio
+        numerator: noncurrent_loans
+        denominator: total_loans
+      - name: reserve_coverage
+        label: "Reserve coverage"
+        description: "Money set aside for losses, divided by noncurrent loans. Below 1 means reserves are smaller than the loans in trouble."
+        type: ratio
+        numerator: loan_loss_reserves
+        denominator: noncurrent_loans
+      - name: loan_to_deposit_ratio
+        label: "Loan-to-deposit ratio"
+        description: "Loans divided by deposits."
+        type: ratio
+        numerator: total_loans
+        denominator: total_deposits
 
   - name: dim_bank
     description: "One row per bank, described as of its latest quarter. Includes banks that have since closed or merged."
+    semantic_model:
+      enabled: true
+      name: bank
     columns:
       - name: bank_id
         description: "FDIC certificate number. Joins to fct_bank_quarter."
+        entity:
+          type: primary
+          name: bank
         data_tests:
           - unique
           - not_null
@@ -44,9 +164,57 @@ models:
         description: "The bank's latest name. Not unique: many banks share a name."
       - name: bank_label
         description: "Name, state, and ID, for lists where a name alone would be unclear."
+        dimension:
+          type: categorical
         data_tests:
           - unique
+      - name: state
+        description: "The bank's state as of its latest quarter."
+        dimension:
+          type: categorical
       - name: former_names
         description: "Other names the bank has reported under since 2019. NULL if there are none."
       - name: is_active
         description: "True if the bank reported in the latest quarter. False means it merged, closed, or stopped being counted, and the data doesn't say which."
+
+  - name: fct_economy_quarter
+    description: "One row per finished quarter, with the average of the monthly figures."
+    semantic_model:
+      enabled: true
+      name: economy_quarter
+    agg_time_dimension: quarter_end_date
+    columns:
+      - name: quarter_end_date
+        description: "Last day of the quarter. Unique."
+        granularity: day
+        entity:
+          type: primary
+          name: economy_quarter
+        dimension:
+          type: time
+        data_tests:
+          - unique
+          - not_null
+      - name: federal_funds_rate
+        description: "Average federal funds rate, as a percent."
+        data_tests:
+          - not_null
+      - name: unemployment_rate
+        description: "Average unemployment rate, as a percent. Uses the months FRED has."
+        data_tests:
+          - not_null
+      - name: unemployment_month_count
+        description: "Months with an unemployment figure. Less than 3 means one was never published."
+    metrics:
+      - name: average_federal_funds_rate
+        label: "Federal funds rate"
+        description: "Average federal funds rate over the period. A fraction, like the other rates, so 0.05 is 5%."
+        type: simple
+        agg: average
+        expr: federal_funds_rate / 100
+      - name: average_unemployment_rate
+        label: "Unemployment rate"
+        description: "Average unemployment rate over the period. A fraction, like the other rates, so 0.05 is 5%."
+        type: simple
+        agg: average
+        expr: unemployment_rate / 100

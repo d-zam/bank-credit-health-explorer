@@ -54,3 +54,11 @@ A dimension with one row per version of a bank would also work, but every query 
 **Trade-off:** when a buyer takes a new name, its history from before the merger shows the new name too.
 
 Names aren't unique. In the third quarter of 2026, 788 banks shared a name with at least one other, so joins use the FDIC certificate number.
+
+## 6. Interest rates are averaged to the quarter
+
+The bank data is quarterly and the federal funds rate is monthly, so `fct_economy_quarter` averages the three months. Using only the last month would miss a change earlier in the quarter. A quarter is left out until all three months are published.
+
+Unemployment can have a missing month. The average uses the months that exist, and `unemployment_month_count` shows how many there were.
+
+**What this can't show:** a loss rate that rises after interest rates do isn't proof that one caused the other. Pandemic aid also kept losses low in 2021.

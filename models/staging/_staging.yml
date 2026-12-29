@@ -37,3 +37,18 @@ models:
                 values: ['N', 'NM', 'SM', 'SB', 'SI', 'SL', 'NC', 'OI']
       - name: is_in_industry_totals
         description: False for classes NC and OI, which the FDIC leaves out of its industry totals
+
+  - name: stg_fred__observations
+    description: One row per series per month, typed.
+    columns:
+      - name: observation_id
+        data_tests:
+          - unique
+          - not_null
+      - name: series_id
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['FEDFUNDS', 'UNRATE']
+      - name: observation_value
+        description: The value as a percent. NULL if FRED has no figure for the month.

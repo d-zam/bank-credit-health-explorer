@@ -1,0 +1,6 @@
+bank_credit_health:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: data/bank_credit_health.duckdb

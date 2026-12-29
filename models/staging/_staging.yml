@@ -1,0 +1,32 @@
+models:
+  - name: stg_fdic__financials
+    description: One row per bank per quarter, renamed and typed. Dollar amounts are in thousands.
+    columns:
+      - name: bank_quarter_id
+        description: FDIC certificate number and quarter end date, like 628_20260930
+        data_tests:
+          - unique
+          - not_null
+      - name: bank_id
+        description: FDIC certificate number
+        data_tests:
+          - not_null
+      - name: quarter_end_date
+        data_tests:
+          - not_null
+      - name: total_loan_amount
+        data_tests:
+          - not_null
+      - name: net_charge_off_amount
+        description: Loans written off minus money recovered, for the quarter. Can be negative.
+        data_tests:
+          - not_null:
+              config:
+                where: has_income_data
+      - name: net_interest_income_amount
+        data_tests:
+          - not_null:
+              config:
+                where: has_income_data
+      - name: has_income_data
+        description: False for 17 foreign bank branches, which have no charge-offs, reserves, or interest income in this data

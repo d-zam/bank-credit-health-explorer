@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: fdic
+    description: Quarterly bank financials from the FDIC BankFind API, saved by fetch_fdic.py
+    tables:
+      - name: financials
+        description: One row per bank per quarter. Dollar amounts are in thousands.
+        config:
+          meta:
+            external_location: "data/raw/financials/*.jsonl"

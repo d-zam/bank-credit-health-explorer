@@ -1,0 +1,15 @@
+name: bank_credit_health
+version: "1.0.0"
+profile: bank_credit_health
+analysis-paths: ["checks"]
+
+models:
+  bank_credit_health:
+    staging:
+      +materialized: view
+
+    marts:
+      +materialized: table
+
+flags:
+  partial_parse: false

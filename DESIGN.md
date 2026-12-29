@@ -62,3 +62,11 @@ The bank data is quarterly and the federal funds rate is monthly, so `fct_econom
 Unemployment can have a missing month. The average uses the months that exist, and `unemployment_month_count` shows how many there were.
 
 **What this can't show:** a loss rate that rises after interest rates do isn't proof that one caused the other. Pandemic aid also kept losses low in 2021.
+
+## 7. The website uses Parquet files
+
+The bank table is about 20 MB as a CSV and 4 MB as Parquet, so the page loads much faster. Parquet also keeps the column types, so the page doesn't have to be told what they are.
+
+As in my Medicare project, the files load into DuckDB in the visitor's browser, so there is no server to pay for or secure.
+
+**What would change this:** loan-level data, which would be too large to send to a browser.

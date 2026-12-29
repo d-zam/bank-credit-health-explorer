@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank Credit Health Explorer, by Dasha Zamora</title>
+<meta name="description" content="How bank margins and credit card losses moved as interest rates changed, with SQL you can run in your browser.">
+<style>
+@font-face { font-family: "Gabarito"; font-weight: 400 900; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/gabarito@6.0.0/files/gabarito-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Atkinson"; font-weight: 200 800; font-display: swap; src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/atkinson-hyperlegible-next@6.0.0/files/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2"); }
+
+:root {
+  --lime: #c6f25c;
+  --lime-light: #e6fab5;
+  --pink: #ff9fc8;
+  --pink-light: #ffd9e8;
+  --yellow: #ffe95c;
+  --yellow-light: #fff6bd;
+  --ink: #40122f;
+  --paper: #ffffff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.55 "Atkinson", system-ui, sans-serif; }
+h1, h2 { font-family: "Gabarito", system-ui, sans-serif; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; font-weight: 700; }
+p { margin: 0; max-width: 65ch; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+a:hover { background: var(--yellow); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.wrap { width: min(1120px, 100% - 3rem); margin-inline: auto; }
+
+header { background: var(--lime-light); padding-block: 2rem 3rem; }
+header h1 { margin-top: 1.75rem; }
+header p { margin-top: 1rem; font-size: 1.1875rem; }
+
+.finding { padding-top: 3rem; }
+.finding p { margin-top: 0.75rem; }
+.intro { margin-top: 0.5rem; }
+.small { font-size: 0.9375rem; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 1.5rem 0 0.5rem; padding: 0; }
+.legend li, .tooltip div { display: flex; align-items: center; gap: 0.5rem; }
+.key { flex: none; width: 1.25rem; height: 3px; border-radius: 2px; }
+.chart { position: relative; height: 22rem; }
+.chart svg { display: block; width: 100%; height: 100%; }
+.chart text { fill: var(--ink); font-size: 14px; }
+.chart .note { font-weight: 650; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.grid { stroke: var(--ink); stroke-opacity: 0.15; }
+.crosshair { stroke: var(--ink); stroke-opacity: 0.6; }
+.tooltip { position: absolute; bottom: 2.4rem; padding: 0.6rem 0.8rem; background: var(--paper); border: 2px solid var(--ink); font-size: 0.9375rem; white-space: nowrap; pointer-events: none; }
+.tooltip strong { font-variant-numeric: tabular-nums; }
+
+.explorer { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 3rem; padding-block: 3rem; align-items: start; }
+.questions { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.questions button { width: 100%; padding: 0.8rem 1rem; border: 0; background: var(--yellow-light); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.questions button:hover { background: var(--yellow); }
+.questions button[aria-pressed="true"] { background: var(--pink); font-weight: 650; }
+
+#note { margin-top: 0.5rem; min-height: 1.55em; }
+label { display: block; margin-top: 1.25rem; font-weight: 650; }
+textarea { width: 100%; height: 17rem; margin-top: 0.4rem; padding: 1rem; border: 2px solid var(--ink); background: var(--paper); color: inherit; font: 0.9375rem/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical; tab-size: 4; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; margin-top: 0.75rem; }
+#run { padding: 0.7rem 1.5rem; border: 0; border-radius: 6px; background: var(--ink); color: var(--paper); font: inherit; font-weight: 650; cursor: pointer; }
+#run:hover:enabled { background: var(--pink); color: var(--ink); }
+#run:disabled { opacity: 0.55; cursor: default; }
+#status.error { padding: 0.6rem 0.9rem; background: var(--pink-light); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.results { margin-top: 1.25rem; max-height: 30rem; overflow: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 1rem; }
+th { position: sticky; top: 0; background: var(--lime); text-align: left; }
+th, td { padding: 0.5rem 0.9rem; white-space: nowrap; }
+tbody tr:nth-child(even) { background: var(--yellow-light); }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+
+.about { background: var(--pink-light); padding-block: 3rem; }
+.about .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 3rem; }
+.about p { margin-top: 0.75rem; }
+summary { cursor: pointer; font-weight: 650; margin-top: 0.75rem; }
+.about ul { margin: 0.5rem 0 0; padding-left: 1.2rem; font: 0.875rem/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+@media (max-width: 800px) {
+  .explorer, .about .wrap { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a href="https://www.daryazamora.com/">Dasha Zamora</a>
+    <h1>Bank Credit Health Explorer</h1>
+    <p>When interest rates jumped in 2022, banks earned more within months. Their credit card losses took years to peak.</p>
+  </div>
+</header>
+
+<main>
+  <section class="wrap finding">
+    <h2>Margins recovered in three quarters. Card losses climbed for nine.</h2>
+    <p><strong>Net interest margin</strong> is what banks earn on interest after paying for deposits and borrowing, as a share of the loans and investments that earn it.</p>
+    <p><strong>Credit card losses</strong> are balances that customers didn't repay and the bank wrote off, minus any money it recovered later. A rate of 4% means the bank loses $4 a year for every $100 owed on its cards.</p>
+    <p>Rates began rising in March 2022, and by the end of that year the margin had gone from 2.54% to 3.39%, close to where it was in 2019. Credit card losses kept climbing until mid-2024, when banks were writing off 4.82% of card balances a year.</p>
+    <p>By the third quarter of 2026, credit card losses had fallen to 3.52%. In 2019, before the pandemic, they were never below 3.67%.</p>
+    <ul class="legend" id="legend"></ul>
+    <div class="chart" id="chart" tabindex="0" role="group" aria-label="Line chart of credit card losses, net interest margin, and the federal funds rate by quarter since 2019. Use the left and right arrow keys to read each quarter. The first question below shows the same numbers as a table.">
+      <div class="tooltip" id="tooltip" role="status" hidden></div>
+    </div>
+    <p class="small">All FDIC-insured banks combined, except U.S. branches of foreign banks. The timing doesn't prove that higher rates caused the losses. Pandemic aid also kept them unusually low in 2021.</p>
+  </section>
+
+  <div class="wrap explorer">
+    <section>
+      <h2>Ask the data</h2>
+      <p class="intro">Pick a question, or change the SQL and ask your own.</p>
+      <ul class="questions" id="questions"></ul>
+    </section>
+    <section>
+      <h2 id="title">Results</h2>
+      <p id="note"></p>
+      <label for="sql">SQL</label>
+      <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="actions">
+        <button id="run" disabled>Run query</button>
+        <span id="status" role="status">Loading the data</span>
+      </div>
+      <div class="results" id="results" tabindex="0" role="region" aria-label="Query results"></div>
+    </section>
+  </div>
+
+  <section class="about">
+    <div class="wrap">
+      <div>
+        <h2>How it works</h2>
+        <p>Python pulls the data from two public APIs, dbt cleans and tests it, and a semantic layer defines each metric once. The chart and the first three questions use those definitions.</p>
+        <p>I check the totals against the FDIC's own quarterly report. Queries run in your browser with DuckDB, so you can't break anything. <a href="https://github.com/d-zam/bank-credit-health-explorer">See the code on GitHub</a>.</p>
+        <p>Sources: FDIC BankFind and FRED, first quarter of 2019 to third quarter of 2026. Table amounts are in thousands of dollars.</p>
+        <p class="small">This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. By using this page, you agree to the <a href="https://fred.stlouisfed.org/docs/api/terms_of_use.html">FRED® API Terms of Use</a>.</p>
+      </div>
+      <div>
+        <h2>Tables you can query</h2>
+        <div id="tables"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.33.1-dev57.0/+esm";
+
+const MAX_ROWS = 500;
+const READY = "Ready to run";
+const SERIES = [
+  { name: "Credit card losses", color: "#d6246e" },
+  { name: "Net interest margin", color: "#5c8f00" },
+  { name: "Federal funds rate", color: "#6a5acd" },
+];
+const PEAKS = [
+  { series: 0, quarter: "2024 Q2", dx: 0, dy: 24, anchor: "middle" },
+  { series: 1, quarter: "2022 Q4", dx: -12, dy: -10, anchor: "end" },
+];
+const el = (id) => document.getElementById(id);
+let connection;
+let percentColumns = [];
+
+function setStatus(message, isError = false) {
+  el("status").textContent = message;
+  el("status").classList.toggle("error", isError);
+}
+
+// Start DuckDB in the browser
+async function startDatabase() {
+  const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  const workerUrl = URL.createObjectURL(
+    new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" })
+  );
+  const db = new duckdb.AsyncDuckDB(new duckdb.VoidLogger(), new Worker(workerUrl));
+  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  URL.revokeObjectURL(workerUrl);
+  return db;
+}
+
+// Load each Parquet file into a table.
+// The database is named bank_credit_health so that MetricFlow's SQL works unchanged.
+async function loadTables(db, tables) {
+  const conn = await db.connect();
+  await conn.query("ATTACH ':memory:' AS bank_credit_health; USE bank_credit_health;");
+  for (const table of Object.keys(tables)) {
+    const response = await fetch(`data/${table}.parquet`);
+    if (!response.ok) throw new Error(`Couldn't load ${table}.parquet`);
+    await db.registerFileBuffer(`${table}.parquet`, new Uint8Array(await response.arrayBuffer()));
+    await conn.query(`CREATE TABLE ${table} AS SELECT * FROM read_parquet('${table}.parquet')`);
+  }
+  return conn;
+}
+
+const percent = (value, digits = 2) => `${(100 * value).toFixed(digits)}%`;
+
+function svg(tag, attributes, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function lineKey(color) {
+  const key = document.createElement("span");
+  key.className = "key";
+  key.style.background = color;
+  return key;
+}
+
+function drawChart(rows) {
+  const box = el("chart");
+  const width = box.clientWidth;
+  const height = box.clientHeight;
+  const margin = { top: 24, right: 12, bottom: 28, left: 36 };
+  const top = 0.06;  // 6%, just above the highest value
+  const x = (i) => margin.left + (i * (width - margin.left - margin.right)) / (rows.length - 1);
+  const y = (value) => height - margin.bottom - (value / top) * (height - margin.top - margin.bottom);
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" });
+
+  for (let tick = 0; tick <= 6; tick += 2) {
+    const level = y(tick / 100);
+    root.append(svg("line", { class: "grid", x1: margin.left, x2: width - margin.right, y1: level, y2: level }));
+    root.append(svg("text", { x: margin.left - 8, y: level + 5, "text-anchor": "end" }, `${tick}%`));
+  }
+  const yearStep = width < 600 ? 2 : 1;  // every other year on a phone
+  rows.forEach((row, i) => {
+    if (row.quarter.endsWith("Q1") && (i / 4) % yearStep === 0) root.append(svg("text", { x: x(i), y: height - 6, "text-anchor": i ? "middle" : "start" }, row.quarter.slice(0, 4)));
+  });
+  SERIES.forEach((series, s) => {
+    const points = rows.map((row, i) => `${x(i)},${y(row.values[s])}`).join(" ");
+    root.append(svg("polyline", { points, fill: "none", stroke: series.color, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+  });
+  for (const peak of PEAKS) {
+    const i = rows.findIndex((row) => row.quarter === peak.quarter);
+    if (i < 0) continue;
+    const value = rows[i].values[peak.series];
+    root.append(svg("circle", { cx: x(i), cy: y(value), r: 5, fill: SERIES[peak.series].color, stroke: "#fff", "stroke-width": 2 }));
+    root.append(svg("text", { class: "note", x: x(i) + peak.dx, y: y(value) + peak.dy, "text-anchor": peak.anchor }, percent(value)));
+  }
+  const crosshair = svg("line", { class: "crosshair", y1: margin.top, y2: height - margin.bottom, visibility: "hidden" });
+  root.append(crosshair);
+  box.querySelector("svg")?.remove();
+  box.prepend(root);
+
+  const tooltip = el("tooltip");
+  let selected = rows.length;
+  function show(i) {
+    selected = Math.max(0, Math.min(rows.length - 1, i));
+    const title = document.createElement("strong");
+    title.textContent = rows[selected].quarter;
+    const lines = SERIES.map((series, s) => {
+      const line = document.createElement("div");
+      const value = document.createElement("strong");
+      value.textContent = percent(rows[selected].values[s]);
+      line.append(lineKey(series.color), value, series.name);
+      return line;
+    });
+    tooltip.replaceChildren(title, ...lines);
+    tooltip.hidden = false;
+    crosshair.setAttribute("x1", x(selected));
+    crosshair.setAttribute("x2", x(selected));
+    crosshair.setAttribute("visibility", "visible");
+    const toTheRight = x(selected) + 14;
+    const fits = toTheRight + tooltip.offsetWidth <= width;
+    tooltip.style.left = `${fits ? toTheRight : Math.max(0, x(selected) - 14 - tooltip.offsetWidth)}px`;
+  }
+  function hide() {
+    tooltip.hidden = true;
+    crosshair.setAttribute("visibility", "hidden");
+  }
+  const nearest = (event) => {
+    const position = event.clientX - box.getBoundingClientRect().left - margin.left;
+    show(Math.round((position / (width - margin.left - margin.right)) * (rows.length - 1)));
+  };
+  box.onpointermove = nearest;
+  box.onpointerdown = nearest;
+  box.onpointerleave = hide;
+  box.onblur = hide;
+  box.onkeydown = (event) => {
+    if (event.key === "ArrowLeft") show(selected - 1);
+    else if (event.key === "ArrowRight") show(selected + 1);
+    else if (event.key === "Escape") hide();
+    else return;
+    event.preventDefault();
+  };
+}
+
+function formatValue(value, type, name) {
+  if (value === null) return "";
+  if (percentColumns.includes(name)) return percent(Number(value));
+  if (type.startsWith("DATE") || type.startsWith("TIMESTAMP")) return String(value).slice(0, 10);
+  if (isNumber(type)) return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return String(value);
+}
+
+const isNumber = (type) => /INT|DECIMAL|DOUBLE|FLOAT/.test(type);
+
+function showTable(names, types, rows) {
+  const table = document.createElement("table");
+  const headRow = table.createTHead().insertRow();
+  names.forEach((name, i) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = name;
+    if (isNumber(types[i])) th.className = "number";
+    headRow.append(th);
+  });
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    names.forEach((name, i) => {
+      const td = tr.insertCell();
+      // IDs look wrong with a comma, so leave them alone
+      td.textContent = name === "bank_id" ? String(row[i] ?? "") : formatValue(row[i], types[i], name);
+      if (isNumber(types[i])) td.className = "number";
+    });
+  }
+  el("results").replaceChildren(table);
+}
+
+async function runQuery() {
+  const sql = el("sql").value.trim().replace(/;\s*$/, "");
+  if (!sql) return setStatus("Write a query or pick a question first.", true);
+  el("run").disabled = true;
+  setStatus("Running");
+  try {
+    const described = (await connection.query(`DESCRIBE ${sql}`)).toArray();
+    const names = described.map((row) => row.column_name);
+    const types = described.map((row) => row.column_type);
+    // Send every value back as text, so large numbers and dates arrive intact
+    const asText = names.map((_, i) => `CAST(c${i} AS VARCHAR) AS c${i}`).join(", ");
+    const aliases = names.map((_, i) => `c${i}`).join(", ");
+    const result = await connection.query(
+      `SELECT ${asText} FROM (${sql}\n) AS q(${aliases}) LIMIT ${MAX_ROWS + 1}`
+    );
+    const rows = result.toArray().map((row) => names.map((_, i) => row[`c${i}`]));
+    showTable(names, types, rows.slice(0, MAX_ROWS));
+    setStatus(rows.length > MAX_ROWS ? `First ${MAX_ROWS} rows` : `${rows.length} ${rows.length === 1 ? "row" : "rows"}`);
+  } catch (error) {
+    el("results").replaceChildren();
+    setStatus(error.message, true);
+  }
+  el("run").disabled = false;
+}
+
+function pickQuestion(query, button) {
+  document.querySelectorAll("#questions button").forEach((b) => b.setAttribute("aria-pressed", b === button));
+  el("title").textContent = query.question;
+  el("note").textContent = query.note;
+  el("sql").value = query.sql;
+  el("results").replaceChildren();
+  if (connection) setStatus(READY);
+}
+
+function showPage(site) {
+  percentColumns = site.percent_columns;
+  for (const series of SERIES) {
+    const item = document.createElement("li");
+    item.append(lineKey(series.color), series.name);
+    el("legend").append(item);
+  }
+  new ResizeObserver(() => drawChart(site.chart)).observe(el("chart"));
+  for (const query of site.queries) {
+    const button = document.createElement("button");
+    button.textContent = query.question;
+    button.addEventListener("click", () => pickQuestion(query, button));
+    const item = document.createElement("li");
+    item.append(button);
+    el("questions").append(item);
+  }
+  for (const [table, columns] of Object.entries(site.tables)) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = table;
+    const list = document.createElement("ul");
+    for (const name of columns) {
+      const item = document.createElement("li");
+      item.textContent = name;
+      list.append(item);
+    }
+    details.append(summary, list);
+    el("tables").append(details);
+  }
+  document.querySelector("#questions button").click();
+}
+
+el("run").addEventListener("click", runQuery);
+el("sql").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && connection) {
+    event.preventDefault();
+    runQuery();
+  }
+});
+
+try {
+  const response = await fetch("data/site.json");
+  if (!response.ok) throw new Error("Couldn't load site.json");
+  const site = await response.json();
+  showPage(site);
+  setStatus("Starting the database. The first visit takes a few seconds.");
+  connection = await loadTables(await startDatabase(), site.tables);
+  el("run").disabled = false;
+  setStatus(READY);
+} catch (error) {
+  setStatus(`The page couldn't load its data. Refresh to try again. (${error.message})`, true);
+}
+</script>
+</body>
+</html>

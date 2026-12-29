@@ -42,3 +42,15 @@ I checked the result against the FDIC's Quarterly Banking Profile for the third 
 | Banks | 4,205 | 4,205 |
 | Net charge-off rate | 0.55% | 0.55% |
 | Net interest margin | 3.39% | 3.39% |
+
+## 5. Banks show their current name
+
+Since 2019, 442 banks have changed names. BB&T is now Truist, and Golden Pacific Bank is now SoFi Bank.
+
+`dim_bank` has one row per bank with its latest name, so a bank's whole history appears under the name people know today. Earlier names are in `former_names`, so a search for the old one still works. The name a bank used in a given quarter stays on the fact table as `reported_bank_name`.
+
+A dimension with one row per version of a bank would also work, but every query would need to join on dates to answer a question few people ask.
+
+**Trade-off:** when a buyer takes a new name, its history from before the merger shows the new name too.
+
+Names aren't unique. In the third quarter of 2026, 788 banks shared a name with at least one other, so joins use the FDIC certificate number.

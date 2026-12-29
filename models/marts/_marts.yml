@@ -7,6 +7,18 @@ models:
         data_tests:
           - unique
           - not_null
+      - name: bank_id
+        description: "FDIC certificate number. Joins to dim_bank."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_bank')
+                field: bank_id
+      - name: reported_bank_name
+        description: "The bank's name that quarter. Use bank_name in dim_bank for its current name."
+      - name: asset_size_group
+        description: "Size by total assets that quarter, so a bank can change groups over time."
       - name: average_loan_amount
         description: "Average of the opening and closing loan balance. Too low in the quarter a bank absorbs another one."
         data_tests:
@@ -19,3 +31,22 @@ models:
         description: "Interest earned minus interest paid, for the quarter. Multiply by 4 for a yearly rate."
         data_tests:
           - not_null
+
+  - name: dim_bank
+    description: "One row per bank, described as of its latest quarter. Includes banks that have since closed or merged."
+    columns:
+      - name: bank_id
+        description: "FDIC certificate number. Joins to fct_bank_quarter."
+        data_tests:
+          - unique
+          - not_null
+      - name: bank_name
+        description: "The bank's latest name. Not unique: many banks share a name."
+      - name: bank_label
+        description: "Name, state, and ID, for lists where a name alone would be unclear."
+        data_tests:
+          - unique
+      - name: former_names
+        description: "Other names the bank has reported under since 2019. NULL if there are none."
+      - name: is_active
+        description: "True if the bank reported in the latest quarter. False means it merged, closed, or stopped being counted, and the data doesn't say which."

@@ -10,9 +10,18 @@ select
     -- identifiers
     current_quarter.bank_quarter_id,
     current_quarter.bank_id,
-    current_quarter.bank_name,
-    current_quarter.state,
     current_quarter.quarter_end_date,
+
+    -- the bank as it was that quarter; dim_bank has its current name and state
+    current_quarter.bank_name as reported_bank_name,
+    current_quarter.state as reported_state,
+    case
+        when current_quarter.total_asset_amount < 1000000 then '1. Under $1 billion'
+        when current_quarter.total_asset_amount < 10000000 then '2. $1 to $10 billion'
+        when current_quarter.total_asset_amount < 100000000 then '3. $10 to $100 billion'
+        when current_quarter.total_asset_amount < 250000000 then '4. $100 to $250 billion'
+        else '5. $250 billion and over'
+    end as asset_size_group,
 
     -- balances on the last day of the quarter
     current_quarter.total_asset_amount,

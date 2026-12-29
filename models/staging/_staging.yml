@@ -22,11 +22,18 @@ models:
         data_tests:
           - not_null:
               config:
-                where: has_income_data
+                where: is_in_industry_totals
       - name: net_interest_income_amount
         data_tests:
           - not_null:
               config:
-                where: has_income_data
-      - name: has_income_data
-        description: False for 17 foreign bank branches, which have no charge-offs, reserves, or interest income in this data
+                where: is_in_industry_totals
+      - name: bank_class
+        description: The FDIC's code for the type of charter. NC is not FDIC-insured, and OI is an insured branch of a foreign bank.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['N', 'NM', 'SM', 'SB', 'SI', 'SL', 'NC', 'OI']
+      - name: is_in_industry_totals
+        description: False for classes NC and OI, which the FDIC leaves out of its industry totals

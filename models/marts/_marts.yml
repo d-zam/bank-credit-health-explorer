@@ -1,6 +1,6 @@
 models:
   - name: fct_bank_quarter
-    description: "One row per bank per quarter, for banks with income data. Dollar amounts are in thousands."
+    description: "One row per bank per quarter, covering the same banks as the FDIC's industry totals. Dollar amounts are in thousands."
     columns:
       - name: bank_quarter_id
         description: "Unique key: bank_id and quarter end date."

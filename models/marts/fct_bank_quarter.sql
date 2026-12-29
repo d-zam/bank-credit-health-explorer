@@ -1,9 +1,9 @@
 -- One row per bank per quarter. Dollar amounts are in thousands.
--- Only includes banks with income data, so every row can be used in a rate.
+-- Covers the same banks as the FDIC's industry totals.
 with financials as (
     select *
     from {{ ref('stg_fdic__financials') }}
-    where has_income_data
+    where is_in_industry_totals
 )
 
 select

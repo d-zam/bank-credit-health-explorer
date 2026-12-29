@@ -21,6 +21,7 @@ FIELDS = [
     "REPDTE",    # quarter end date
     "NAME",
     "STALP",     # state
+    "BKCLASS",   # type of charter; NC is not FDIC-insured, OI is an insured foreign branch
     "ASSET",     # total assets
     "DEP",       # total deposits
     "LNLSGR",    # total loans

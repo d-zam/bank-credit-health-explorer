@@ -2,15 +2,15 @@
 
 The main choices in this project, why I made them, and what would change my mind.
 
-## 1. Foreign bank branches are left out of the rates
+## 1. The rates cover the same banks as the FDIC's totals
 
-In every quarter, 17 branches of foreign banks report loans but no charge-offs, reserves, or interest income.
+The API returns more institutions than the FDIC counts in its industry totals. Two classes make up the difference: `NC`, which isn't FDIC-insured, and `OI`, which is an insured branch of a foreign bank. Without them, the third quarter of 2026 has 4,205 banks, the same number the FDIC reports.
 
-A 0 would say they lost nothing, which the data doesn't show. Leaving them in would add about $155 billion of loans to the bottom of the loss rate and nothing to the top, so the rate would look too low.
+I noticed this because 17 foreign branches report loans but no charge-offs, reserves, or interest income. A 0 would say they lost nothing, and counting their loans would make the loss rate look too low. My first rule was to drop any bank with missing charge-offs, but that kept 62 uninsured institutions. The class covers both.
 
-They stay in staging as `NULL`, flagged with `has_income_data`, and are filtered out of `fct_bank_quarter`.
+They stay in staging, flagged with `is_in_industry_totals`, and are filtered out of `fct_bank_quarter`.
 
-**Trade-off:** the project can't say anything about these banks.
+**Trade-off:** the project can't say anything about these institutions.
 
 ## 2. Rates use quarterly figures, not year-to-date ones
 
@@ -39,5 +39,6 @@ I checked the result against the FDIC's Quarterly Banking Profile for the third 
 
 | | This project | FDIC |
 |---|---|---|
+| Banks | 4,205 | 4,205 |
 | Net charge-off rate | 0.55% | 0.55% |
 | Net interest margin | 3.39% | 3.39% |

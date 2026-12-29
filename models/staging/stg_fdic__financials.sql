@@ -6,6 +6,7 @@ select
     cast(strptime(REPDTE, '%Y%m%d') as date) as quarter_end_date,
     NAME as bank_name,
     nullif(STALP, '') as state,
+    BKCLASS as bank_class,
 
     -- balances on the last day of the quarter
     cast(ASSET as bigint) as total_asset_amount,
@@ -26,7 +27,8 @@ select
     cast(NTCRCD as bigint) as credit_card_net_charge_off_ytd_amount,
     cast(NIM as bigint) as net_interest_income_ytd_amount,
 
-    -- 17 foreign bank branches have loans but no income figures, so they can't be in the rates
-    NTLNLSQ is not null as has_income_data
+    -- the FDIC leaves these two classes out of its industry totals:
+    -- NC is not FDIC-insured, and OI is an insured branch of a foreign bank
+    BKCLASS not in ('NC', 'OI') as is_in_industry_totals
 
 from {{ source('fdic', 'financials') }}

@@ -15,7 +15,7 @@ with running as (
         ) as quarters_so_far,
         quarter(quarter_end_date) as quarter_number
     from {{ ref('stg_fdic__financials') }}
-    where has_income_data
+    where is_in_industry_totals
 )
 
 select

@@ -1,0 +1,21 @@
+models:
+  - name: fct_bank_quarter
+    description: "One row per bank per quarter, for banks with income data. Dollar amounts are in thousands."
+    columns:
+      - name: bank_quarter_id
+        description: "Unique key: bank_id and quarter end date."
+        data_tests:
+          - unique
+          - not_null
+      - name: average_loan_amount
+        description: "Average of the opening and closing loan balance. Too low in the quarter a bank absorbs another one."
+        data_tests:
+          - not_null
+      - name: net_charge_off_amount
+        description: "Loans written off minus money recovered, for the quarter. Multiply by 4 for a yearly rate. Can be negative."
+        data_tests:
+          - not_null
+      - name: net_interest_income_amount
+        description: "Interest earned minus interest paid, for the quarter. Multiply by 4 for a yearly rate."
+        data_tests:
+          - not_null

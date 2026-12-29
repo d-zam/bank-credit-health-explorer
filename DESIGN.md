@@ -1,0 +1,43 @@
+# Design decisions
+
+The main choices in this project, why I made them, and what would change my mind.
+
+## 1. Foreign bank branches are left out of the rates
+
+In every quarter, 17 branches of foreign banks report loans but no charge-offs, reserves, or interest income.
+
+A 0 would say they lost nothing, which the data doesn't show. Leaving them in would add about $155 billion of loans to the bottom of the loss rate and nothing to the top, so the rate would look too low.
+
+They stay in staging as `NULL`, flagged with `has_income_data`, and are filtered out of `fct_bank_quarter`.
+
+**Trade-off:** the project can't say anything about these banks.
+
+## 2. Rates use quarterly figures, not year-to-date ones
+
+The FDIC sends both. They agree until one bank absorbs another. Then the buyer's year-to-date figure takes in the other bank's losses from earlier in the year, while its quarterly figures don't change.
+
+| Buyer | Bank absorbed | Its last year-to-date charge-offs | Gap in the buyer's figures |
+|---|---|---|---|
+| JPMorgan Chase | Chase Bank USA | $815.3 million | $815.3 million |
+| PNC | BBVA USA | $292.9 million | $292.9 million |
+| Capital One | Capital One Bank USA | $1,839.3 million | $1,839.3 million |
+| U.S. Bank | MUFG Union Bank | $126.8 million | $126.8 million |
+
+Subtracting one year-to-date figure from the next would show losses the buyer didn't have that quarter. `checks/quarters_vs_year_to_date.sql` lists every case.
+
+## 3. Rates divide by average loans
+
+Losses build up over a quarter, so I divide by the average of the opening and closing loan balance.
+
+**Known gap:** when a bank absorbs another, its opening balance doesn't include the loans it is about to take on. Its average is too low that quarter, so its loss rate looks too high.
+
+## 4. Ratios aren't stored
+
+Averaging a stored ratio gives the wrong answer at a higher level, because a small bank would count as much as a large one. The fact table holds the amounts, and the division happens when the query runs.
+
+I checked the result against the FDIC's Quarterly Banking Profile for the third quarter of 2026 (`checks/industry_rates.sql`):
+
+| | This project | FDIC |
+|---|---|---|
+| Net charge-off rate | 0.55% | 0.55% |
+| Net interest margin | 3.39% | 3.39% |
